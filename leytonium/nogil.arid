@@ -18,4 +18,4 @@
 debian = trixie
 tag = python:$(version)-nogil
 url = https://github.com/docker-library/python/raw/refs/heads/master/$(version)/$(debian)/Dockerfile
-version = 3.14
+version = 3.15
