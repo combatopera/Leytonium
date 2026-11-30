@@ -1,9 +1,7 @@
-/node
-/npm
-__pycache__/
-Leytonium.egg-info/*
-!Leytonium.egg-info/PKG-INFO
-/setup.py
-/pyproject.toml
-/dist/
 /build/
+/dist/
+/*.egg-info/
+__pycache__/
+/pyproject.toml
+/setup.py
+/uv.lock
