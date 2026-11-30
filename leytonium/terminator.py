@@ -24,9 +24,9 @@ log = logging.getLogger(__name__)
 
 def main():
     initlogging()
-    env = detach()
-    env.pop('SHLVL', None)
-    os.execve('/usr/bin/terminator', sys.argv, env)
+    detach()
+    os.environ.pop('SHLVL', None)
+    os.execv('/usr/bin/terminator', sys.argv)
 
 if '__main__' == __name__:
     main()
