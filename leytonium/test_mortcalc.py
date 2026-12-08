@@ -38,3 +38,9 @@ def test_monthends():
     mortgage = _mortgage([], [], [])
     assert [date(2025, 11, 30), date(2025, 12, 31)] == [row.date for row in mortgage.monthends(date(2026, 1, 15))]
     assert _row(mortgage, date(2025, 12, 31)) == [*mortgage.monthends(date(2026, 1, 1))][-1]
+
+def test_productswitchmidmonth():
+    mortgage = _mortgage([('2025-11-15', Mock(payment = 200, rate = Decimal('24.0')))], [], [])
+    accrued = _row(mortgage, date(2025, 11, 30)).accrued
+    assert pytest.approx(1000 * 2 * r12 + 900 * 12 * r12 + 900 * 16 * 2 * r12) == accrued
+    assert 900 + round(accrued, 2) - 200 == _row(mortgage, date(2025, 12, 1)).balance

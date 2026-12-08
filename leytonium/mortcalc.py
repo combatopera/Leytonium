@@ -70,13 +70,11 @@ class Mortgage:
         mark = self.periods[0].firstday
         while True:
             nextmark = (mark + maxmonth).replace(day = 1)
-            period = self._period(mark)
-            dayrate = period.rate / _yearlen(mark.year)
             paymark = mark
             while paymark.weekday() > 4 or paymark in self.holidays:
                 paymark += oneday
             payments = defaultdict(int)
-            payments[paymark] = period.payment
+            payments[paymark] = self._period(paymark).payment
             for m, p in self.overpays.items():
                 if m.year == mark.year and m.month == mark.month:
                     payments[m] += p
@@ -87,8 +85,10 @@ class Mortgage:
                 for d in range(_days(cursor, m)):
                     if balance <= 0:
                         return
+                    day = cursor + timedelta(d)
+                    dayrate = self._period(day).rate / _yearlen(day.year)
                     interest += balance * dayrate
-                    yield Day(cursor + timedelta(d), interest, balance)
+                    yield Day(day, interest, balance)
                 cursor = m
                 balance -= p
             balance += round(interest, 2)
