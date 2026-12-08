@@ -40,36 +40,44 @@ class Period:
     payment: object
     rate: object
 
-def main():
-    config = ConfigCtrl().loadappconfig(main, 'mortcalc.arid')
-    parser = ArgumentParser()
-    parser.add_argument('--short', action = 'store_true')
-    parser.parse_args(namespace = config.cli)
-    today = date.today()
-    short = config.short
-    ring = []
-    balance = config.anchor
-    periods = [Period(date.fromisoformat(k), c.payment, c.rate / 100) for k, c in -config.firstday]
-    mark = periods[0].firstday
-    for p, q in zip(periods, periods[1:]):
-        assert p.firstday < q.firstday
-    value = config.value
-    holidays = set(map(date.fromisoformat, config.holiday))
-    overpays = {date.fromisoformat(k): v for k, v in -config.overpay}
-    for period, nextperiod in zip(periods, [*periods[1:], None]):
-        while nextperiod is None or mark < nextperiod.firstday:
+@dataclass
+class Day:
+
+    date: object
+    accrued: object
+    balance: object
+
+    @property
+    def owed(self):
+        return self.balance + self.accrued
+
+class Mortgage:
+
+    def __init__(self, config):
+        self.anchor = config.anchor
+        self.periods = [Period(date.fromisoformat(k), c.payment, c.rate / 100) for k, c in -config.firstday]
+        for p, q in zip(self.periods, self.periods[1:]):
+            assert p.firstday < q.firstday
+        self.holidays = set(map(date.fromisoformat, config.holiday))
+        self.overpays = {date.fromisoformat(k): v for k, v in -config.overpay}
+
+    def _period(self, day):
+        return [p for p in self.periods if p.firstday <= day][-1]
+
+    def days(self):
+        'Yield each Day until paid off, where accrued is the interest so far this month and balance excludes it.'
+        balance = self.anchor
+        mark = self.periods[0].firstday
+        while True:
             nextmark = (mark + maxmonth).replace(day = 1)
-            if short and mark <= today < nextmark:
-                for t in ring:
-                    print(*t)
-                return
+            period = self._period(mark)
             dayrate = period.rate / _yearlen(mark.year)
             paymark = mark
-            while paymark.weekday() > 4 or paymark in holidays:
+            while paymark.weekday() > 4 or paymark in self.holidays:
                 paymark += oneday
             payments = defaultdict(int)
             payments[paymark] = period.payment
-            for m, p in overpays.items():
+            for m, p in self.overpays.items():
                 if m.year == mark.year and m.month == mark.month:
                     payments[m] += p
             payments[nextmark] = 0
@@ -80,15 +88,33 @@ def main():
                     if balance <= 0:
                         return
                     interest += balance * dayrate
-                    b = balance + interest
-                    if not short:
-                        print(cursor + timedelta(d), interest, b, b / value * 100, balance)
+                    yield Day(cursor + timedelta(d), interest, balance)
                 cursor = m
                 balance -= p
             balance += round(interest, 2)
-            ring.append((nextmark - oneday, b))
-            del ring[:-2]
             mark = nextmark
+
+    def monthends(self, before):
+        'Yield the last Day of each month ending before the given date.'
+        for day in self.days():
+            if day.date >= before:
+                break
+            if 1 == (day.date + oneday).day:
+                yield day
+
+def main():
+    config = ConfigCtrl().loadappconfig(main, 'mortcalc.arid')
+    parser = ArgumentParser()
+    parser.add_argument('--short', action = 'store_true')
+    parser.parse_args(namespace = config.cli)
+    mortgage = Mortgage(config)
+    if config.short:
+        for day in [*mortgage.monthends(date.today().replace(day = 1))][-2:]:
+            print(day.date, day.owed)
+    else:
+        value = config.value
+        for day in mortgage.days():
+            print(day.date, day.accrued, day.owed, day.owed / value * 100, day.balance)
 
 if '__main__' == __name__:
     main()

@@ -1,0 +1,40 @@
+from .mortcalc import Mortgage
+from datetime import date
+from decimal import Decimal
+from unittest.mock import MagicMock, Mock
+import pytest
+
+r12 = Decimal('0.12') / 365
+
+def _mortgage(firstday, holiday, overpay):
+    config = MagicMock(anchor = Decimal('1000.00'), holiday = [*holiday])
+    config.firstday.__neg__.return_value = [('2025-11-01', Mock(payment = 100, rate = Decimal('12.0'))), *firstday]
+    config.overpay.__neg__.return_value = [*overpay]
+    return Mortgage(config)
+
+def _row(mortgage, day):
+    return next(row for row in mortgage.days() if row.date == day)
+
+def test_paymentonfirstworkingday():
+    'November 2025 starts on a Saturday, so the payment lands on Monday the 3rd.'
+    row = _row(_mortgage([], [], []), date(2025, 11, 30))
+    assert 900 == row.balance
+    assert pytest.approx(1000 * 2 * r12 + 900 * 28 * r12) == row.accrued
+    assert row.balance + row.accrued == row.owed
+
+def test_paymentskipsholiday():
+    assert pytest.approx(1000 * 3 * r12 + 900 * 27 * r12) == _row(_mortgage([], ['2025-11-03'], []), date(2025, 11, 30)).accrued
+
+def test_overpay():
+    row = _row(_mortgage([], [], [('2025-11-20', 50)]), date(2025, 11, 30))
+    assert 850 == row.balance
+    assert pytest.approx(1000 * 2 * r12 + 900 * 17 * r12 + 850 * 11 * r12) == row.accrued
+
+def test_interestchargedrounded():
+    mortgage = _mortgage([], [], [])
+    assert 900 + round(_row(mortgage, date(2025, 11, 30)).accrued, 2) - 100 == _row(mortgage, date(2025, 12, 1)).balance
+
+def test_monthends():
+    mortgage = _mortgage([], [], [])
+    assert [date(2025, 11, 30), date(2025, 12, 31)] == [row.date for row in mortgage.monthends(date(2026, 1, 15))]
+    assert _row(mortgage, date(2025, 12, 31)) == [*mortgage.monthends(date(2026, 1, 1))][-1]
