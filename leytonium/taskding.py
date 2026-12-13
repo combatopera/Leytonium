@@ -19,20 +19,32 @@
 from argparse import ArgumentParser
 from aridity.config import ConfigCtrl
 from foyndation import inf, innerclass
-from lagoon.program import partial
 from lagoon.text import pgrep
 from pathlib import Path
 from subprocess import CalledProcessError
 import os, time
 
-class TaskDing:
+class Shell:
 
     def __init__(self, config):
+        self.pidstr = config.shpidstr
+
+    def children(self):
+        try:
+            return [int(line) for line in pgrep('--parent', self.pidstr).splitlines()]
+        except CalledProcessError as e:
+            if 1 != e.returncode: # Exit status for no match.
+                raise
+            return []
+
+class TaskDing:
+
+    def __init__(self, config, shell):
         self.always_interactive = set(config.always.interactive)
-        self.pgrep = pgrep[partial]('-P', config.shpidstr)
         self.sleep_time = float(config.sleep.time)
         self.sound_path = Path(config.sound.path)
         self.threshold = config.threshold
+        self.shell = shell
 
     @innerclass
     class Child:
@@ -61,13 +73,9 @@ class TaskDing:
         children = {}
         soundpids = set()
         while True:
-            nowchildren = {}
             now = time.time()
-            try:
-                with self.pgrep as stdout:
-                    for line in stdout:
-                        nowchildren[int(line)] = self.Child(now + self.threshold)
-            except CalledProcessError:
+            nowchildren = {pid: self.Child(now + self.threshold) for pid in self.shell.children()}
+            if not nowchildren:
                 break
             for pid in soundpids - nowchildren.keys():
                 os.waitpid(pid, 0)
@@ -90,7 +98,7 @@ def main():
     parser = ArgumentParser()
     parser.add_argument('shpidstr')
     parser.parse_args(namespace = config.cli)
-    TaskDing(config).run()
+    TaskDing(config, Shell(config)).run()
 
 if '__main__' == __name__:
     main()
