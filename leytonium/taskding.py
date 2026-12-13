@@ -22,12 +22,17 @@ from foyndation import inf, innerclass
 from lagoon.text import pgrep
 from pathlib import Path
 from subprocess import CalledProcessError
-import os, time
+import os, select, time
 
 class Shell:
 
     def __init__(self, config):
         self.pidstr = config.shpidstr
+        self.pidfd = os.pidfd_open(int(self.pidstr))
+
+    def alive(self):
+        'Unlike the pid, the pidfd cannot come to refer to another process.'
+        return not select.select([self.pidfd], [], [], 0)[0]
 
     def children(self):
         try:
@@ -72,11 +77,9 @@ class TaskDing:
     def run(self):
         children = {}
         soundpids = set()
-        while True:
+        while self.shell.alive():
             now = time.time()
             nowchildren = {pid: self.Child(now + self.threshold) for pid in self.shell.children()}
-            if not nowchildren:
-                break
             for pid in soundpids - nowchildren.keys():
                 os.waitpid(pid, 0)
             soundpids &= nowchildren.keys()
