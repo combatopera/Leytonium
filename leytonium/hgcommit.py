@@ -23,7 +23,7 @@ from datetime import datetime
 from foyndation import initlogging, singleton
 from functools import partial
 from lagoon.program import ONELINE
-from lagoon.text import git, ls, rsync
+from lagoon.text import git, ls
 from multifork import Tasks
 from pathlib import Path
 from subprocess import DEVNULL
@@ -85,6 +85,7 @@ class Rsync:
         return reldir
 
     def pushorclone(self, dest):
+        from lagoon.text import rsync
         lhs = '-avzu', '--exclude', '/.rsync'
         rhs = f".{os.sep}", f"{dest.repohost}::{dest.reponame}/{dest.reldir}"
         rsync[print](*lhs, *rhs)
