@@ -51,6 +51,12 @@ class PathDest:
 class Git:
 
     dirname = '.git'
+    mainbranches = 'main', 'master', 'trunk'
+
+    def checkbranch(self):
+        branch = git.rev_parse.__abbrev_ref.HEAD[ONELINE]()
+        if branch not in self.mainbranches:
+            sys.exit(f"Not a main branch: {branch}")
 
     def mangle(self, reldir):
         return reldir.parent / f"{reldir.name}.git"
@@ -62,7 +68,7 @@ class Git:
             git.clone.__bare[print]('.', dest.path)
         branches = set(git.branch().splitlines())
         if '  public' in branches:
-            currentbranch = {f"* {b}" for b in ['main', 'master', 'trunk']} & branches
+            currentbranch = {f"* {b}" for b in self.mainbranches} & branches
             if currentbranch:
                 mainbranch, = (b[2:] for b in currentbranch)
                 git.update_ref[print]('refs/heads/public', mainbranch)
@@ -71,6 +77,9 @@ class Git:
 class Rsync:
 
     dirname = '.rsync'
+
+    def checkbranch(self):
+        pass
 
     def mangle(self, reldir):
         return reldir
@@ -96,6 +105,7 @@ def main():
             break
     else:
         sys.exit('This is not a project root.')
+    command.checkbranch()
     dest = PathDest(config, command.mangle(reldir))
     if not dest.check():
         sys.exit(f"Bad path: {dest.clonespath}")
