@@ -15,22 +15,41 @@
 # You should have received a copy of the GNU General Public License
 # along with Leytonium.  If not, see <http://www.gnu.org/licenses/>.
 
-'Create a master-based branch from this non-master-based one.'
+'Recreate the current branch on the default branch or --base, keeping a .bak branch.'
 from .common import thisbranch, pb, AllBranches, addparents
-from lagoon.text import git, ren
+from .ren import renamebranch
+from argparse import ArgumentParser
+from lagoon.text import git
+
+def _defaultbase(names):
+    ref = git.symbolic_ref.__quiet('refs/remotes/origin/HEAD', check = False).stdout.strip()
+    if ref.startswith('refs/remotes/origin/'):
+        local = ref[len('refs/remotes/origin/'):]
+        return local if local in names else f"origin/{local}"
+    return next((b for b in ('master', 'main', 'trunk') if b in names), None)
 
 def main():
-    master = 'master'
-    parent = pb()
-    if parent == master:
-        raise Exception(f"Parent is already {master}!")
-    name = thisbranch()
+    parser = ArgumentParser()
+    parser.add_argument('--base', help = 'branch to build on instead of the default')
+    base = parser.parse_args().base
     allbranches = AllBranches()
+    if base is None:
+        base = _defaultbase(allbranches.names)
+    if not base:
+        parser.error('Cannot determine default branch. Specify --base.')
+    if base not in allbranches.names and git.show_ref.__verify.__quiet(f"refs/remotes/{base}", check = False).returncode:
+        parser.error(f"Unknown base branch: {base}")
+    name = thisbranch()
+    if name == base or pb() == base:
+        parser.error(f"Already on or based on {base}!")
+    if git.status.__porcelain('--untracked-files=no'):
+        parser.error('Commit or stash tracked changes before preparing this branch.')
     commits = [commit for commit, _ in allbranches.branchcommits(name)]
-    ren[print](f"{name}.bak")
-    git.checkout._b[print](name, master)
-    addparents(name, master)
-    git.cherry_pick[print](*commits)
+    renamebranch(f"{name}.bak")
+    git.checkout._b[print](name, base)
+    addparents(name, base)
+    if commits:
+        git.cherry_pick[print](*reversed(commits))
 
 if '__main__' == __name__:
     main()

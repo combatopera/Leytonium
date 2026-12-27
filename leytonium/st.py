@@ -61,6 +61,9 @@ def main():
         ls._l[print]('--color=always')
         return
     rows = [Row(allbranches, l[2:]) for l in git('-c', 'color.ui=always', 'branch', '-vv').splitlines()]
+    if not rows:
+        git.status._v[print](check = False)
+        return
     fmt = "%%-%ss %%s" % max(len(r.parent) for r in rows)
     for r in rows:
         print(fmt % (r.parent, r.colorline(False)))

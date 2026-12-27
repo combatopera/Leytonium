@@ -171,7 +171,9 @@ Diff from public branch, the other way.
 Delegate to pinentry or pinentry-curses depending on value of `PINENTRY_USER_DATA`.
 
 ### prepare
-Create a master-based branch from this non-master-based one.
+Recreate the current branch on the default branch or `--base <branch>`, keeping a `.bak` branch.
+Use the local branch named by `origin/HEAD` when available, otherwise its remote-tracking branch.
+Without `origin/HEAD`, try local `master`, `main`, then `trunk`.
 
 ### publish
 Publish this branch, accepts push options.

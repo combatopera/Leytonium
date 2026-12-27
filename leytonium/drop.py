@@ -18,35 +18,31 @@
 'Drop this branch.'
 from .abandon import abandon
 from .co import co
-from .common import AllBranches, thisbranch
+from .common import findproject, infodirname, thisbranch
 from .dx import dxprogram
 from argparse import ArgumentParser
 from lagoon.text import git
 from pathlib import Path
-import os, sys
+import sys
 
 def main():
     parser = ArgumentParser()
     parser.add_argument('-f', action = 'store_true')
     args = parser.parse_args()
+    root = Path(findproject()).resolve()
     if not args.f and dxprogram(True, None)():
         sys.exit('Unmerged changes!')
     git.rebase.__abort[print](check = False)
+    todrop = thisbranch()
+    # Git marks branches checked out in other worktrees with a plus.
+    branches = [line[2:] for line in git.branch('--no-color').splitlines() if not line.startswith('+')]
+    if todrop not in branches or len(branches) < 2:
+        sys.exit('No other available branch to switch to.')
     if git.status.__porcelain():
         abandon()
-    todrop = thisbranch()
-    v = AllBranches().names
-    for b, next in zip(v, [*v[1:], v[0]]):
-        if b == todrop:
-            break
-    co(next) # FIXME: Wraparound is surprising, select nearest with preference for next.
+    co(branches[(branches.index(todrop) + 1) % len(branches)])
     git.branch[print]('-D', todrop)
-    while not Path('.git').is_dir():
-        os.chdir('..')
-    try:
-        Path('.pb', todrop).unlink()
-    except FileNotFoundError:
-        pass
+    (root / infodirname / todrop).unlink(missing_ok = True)
 
 if '__main__' == __name__:
     main()

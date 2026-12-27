@@ -18,15 +18,34 @@
 'Rename current branch.'
 from .common import thisbranch, args, findproject, infodirname
 from lagoon.text import git
-import os
+from pathlib import Path
+
+def renamebranch(*argv):
+    names = [arg for arg in argv if not arg.startswith('-')]
+    if len(names) not in (1, 2):
+        raise SystemExit('Usage: ren [oldname] newname')
+    old = thisbranch() if len(names) == 1 else names[0]
+    new = names[-1]
+    for name in names:
+        git.check_ref_format(f"refs/heads/{name}")
+    directory = Path(findproject(), infodirname)
+    moves = []
+    for suffix in ('', ' slammed'):
+        source, target = directory / (old + suffix), directory / (new + suffix)
+        if source == target:
+            continue
+        if target.exists():
+            raise SystemExit(f"Branch metadata already exists: {target}")
+        if source.is_file():
+            moves.append((source, target))
+    for _, target in moves:
+        target.parent.mkdir(parents = True, exist_ok = True)
+    git.branch._m[print](*argv)
+    for source, target in moves:
+        source.rename(target)
 
 def main():
-    fromname = thisbranch()
-    git.branch._m[print](*args())
-    d = os.path.join(findproject(), infodirname)
-    target = os.path.join(d, thisbranch())
-    os.makedirs(os.path.dirname(target), exist_ok = True)
-    os.rename(os.path.join(d, fromname), target)
+    renamebranch(*args())
 
 if '__main__' == __name__:
     main()
