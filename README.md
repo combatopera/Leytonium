@@ -101,6 +101,9 @@ Diff from target branch or passed-in commit number.
 ### eb
 Rebase on the given branch with completion, or parent with confirmation.
 
+With just a branch or the default parent, use its reflog to skip commits
+discarded upstream. Use `eb --no-fork-point <branch>` to replay them too.
+
 ### encrypt
 Encrypt a secret using gpg for use in aridity config.
 
